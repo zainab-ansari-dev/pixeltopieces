@@ -18,69 +18,6 @@ function validatePassword(password: string): boolean {
   );
 }
 
-// POST /api/v1/auth/register (API / B2B Commercial Token Registration)
-router.post('/register', async (req: Request, res: Response): Promise<void> => {
-  try {
-    const { email, password, companyName, contactPerson, name, phone } = req.body;
-
-    if (!email || typeof email !== 'string' || !EMAIL_REGEX.test(email.trim())) {
-      res.status(400).json({ error: 'Invalid email address' });
-      return;
-    }
-
-    if (!password || !validatePassword(password)) {
-      res.status(400).json({
-        error: 'Password must be at least 8 characters long and contain at least one uppercase letter, one lowercase letter, and one number',
-      });
-      return;
-    }
-
-    const normalizedEmail = email.trim().toLowerCase();
-    const displayName = contactPerson || name || companyName || null;
-
-    let customer = await prisma.customer.findUnique({
-      where: { email: normalizedEmail },
-    });
-
-    if (customer) {
-      const token = createToken({ customerId: customer.id, email: customer.email });
-      res.status(201).json({
-        token,
-        customer: {
-          id: customer.id,
-          email: customer.email,
-          name: customer.name,
-          role: customer.role || 'CUSTOMER',
-        },
-      });
-      return;
-    }
-
-    const password_hash = await bcrypt.hash(password, 12);
-    customer = await prisma.customer.create({
-      data: {
-        email: normalizedEmail,
-        password_hash,
-        name: typeof displayName === 'string' && displayName.trim().length > 0 ? displayName.trim() : null,
-      },
-    });
-
-    const token = createToken({ customerId: customer.id, email: customer.email });
-    res.status(201).json({
-      token,
-      customer: {
-        id: customer.id,
-        email: customer.email,
-        name: customer.name,
-        role: customer.role || 'CUSTOMER',
-      },
-    });
-  } catch (error) {
-    console.error('Registration error:', error);
-    res.status(500).json({ error: 'Failed to register account' });
-  }
-});
-
 // POST /api/v1/auth/signup (Web Cookie Session Signup)
 router.post('/signup', async (req: Request, res: Response): Promise<void> => {
   try {
